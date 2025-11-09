@@ -22,21 +22,21 @@ class MCPIntegrationService {
   async getAllAgents() {
     const agentList = [];
     let index = 0;
-    
+
     for (const [name, config] of Object.entries(this.agents)) {
       try {
         const healthResponse = await axios.get(`${config.url}/health`, {
           timeout: 3000
         });
-        
+
         const health = healthResponse.data;
-        
+
         agentList.push({
           id: config.id,
           name: name,
           role: config.role,
-          status: health.status === 'ok' ? 'active' : 
-                  health.status === 'restarting' ? 'healing' : 'failed',
+          status: health.status === 'ok' ? 'active' :
+            health.status === 'restarting' ? 'healing' : 'failed',
           x: 0.2 + (index % 3) * 0.3,
           y: 0.2 + Math.floor(index / 3) * 0.3,
           lastSync: health.ts ? this.formatTimestamp(health.ts) : 'unknown',
@@ -58,12 +58,12 @@ class MCPIntegrationService {
           memory: 'N/A',
           url: config.url
         });
-        
+
         this.addLog(`${name} is offline or unreachable`, 'error');
       }
       index++;
     }
-    
+
     return agentList;
   }
 
@@ -96,7 +96,7 @@ class MCPIntegrationService {
       await axios.post(`${config.url}/set_faulty`, {}, {
         timeout: 3000
       });
-      
+
       this.addLog(`${agentName} marked as faulty`, 'error');
       return { success: true, message: `${agentName} failed` };
     } catch (error) {
@@ -114,11 +114,11 @@ class MCPIntegrationService {
 
     try {
       this.addLog(`${agentName} restart initiated`, 'warning');
-      
+
       const response = await axios.post(`${config.url}/restart`, {}, {
         timeout: 5000
       });
-      
+
       this.addLog(`${agentName} restarted successfully`, 'success');
       return { success: true, message: response.data.message };
     } catch (error) {
@@ -141,7 +141,7 @@ class MCPIntegrationService {
       }, {
         timeout: 10000
       });
-      
+
       this.addLog(`${agentName} call successful`, 'success');
       return response.data;
     } catch (error) {
@@ -153,7 +153,7 @@ class MCPIntegrationService {
   // Get system-wide analytics
   async getSystemAnalytics() {
     const agents = await this.getAllAgents();
-    
+
     const analytics = {
       totalAgents: agents.length,
       activeAgents: agents.filter(a => a.status === 'active').length,
@@ -198,7 +198,7 @@ class MCPIntegrationService {
   formatTimestamp(ts) {
     const now = Date.now() / 1000;
     const diff = now - ts;
-    
+
     if (diff < 60) return `${Math.floor(diff)}s ago`;
     if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
     return `${Math.floor(diff / 3600)}h ago`;
@@ -220,34 +220,34 @@ class MCPIntegrationService {
   async simulateSelfHealing() {
     const agents = await this.getAllAgents();
     const activeAgents = agents.filter(a => a.status === 'active');
-    
+
     if (activeAgents.length === 0) {
       return { success: false, message: 'No active agents to fail' };
     }
 
     // Pick a random active agent
     const randomAgent = activeAgents[Math.floor(Math.random() * activeAgents.length)];
-    
+
     this.addLog(`🔴 ${randomAgent.name} failure detected`, 'error');
-    
+
     // Trigger failure
     await this.triggerAgentFailure(randomAgent.name);
-    
+
     // Wait 1 second
     await new Promise(resolve => setTimeout(resolve, 1000));
-    
+
     this.addLog(`🟡 ${randomAgent.name} healing in progress`, 'warning');
-    
+
     // Restart agent
     await this.restartAgent(randomAgent.name);
-    
+
     // Wait 2 seconds
     await new Promise(resolve => setTimeout(resolve, 2000));
-    
+
     this.addLog(`🟢 ${randomAgent.name} recovered successfully`, 'success');
-    
-    return { 
-      success: true, 
+
+    return {
+      success: true,
       agent: randomAgent.name,
       message: 'Self-healing simulation completed'
     };
